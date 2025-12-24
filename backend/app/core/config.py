@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     
     # File uploads
     UPLOAD_DIR: str = "/app/uploads"
-    MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # 50MB
+    MAX_UPLOAD_SIZE: int = 200 * 1024 * 1024  # 200MB
     
     # Geocoding
     GEOCODING_PROVIDER: str = "nominatim"  # nominatim (free) or census

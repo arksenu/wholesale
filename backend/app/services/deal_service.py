@@ -18,7 +18,7 @@ class DealService:
         return (
             self.db.query(Deal)
             .options(
-                joinedload(Deal.property),
+                joinedload(Deal.linked_property),
                 joinedload(Deal.seller_lead),
                 joinedload(Deal.buyer_lead),
             )
@@ -36,7 +36,7 @@ class DealService:
         query = (
             self.db.query(Deal)
             .options(
-                joinedload(Deal.property),
+                joinedload(Deal.linked_property),
                 joinedload(Deal.seller_lead),
                 joinedload(Deal.buyer_lead),
             )

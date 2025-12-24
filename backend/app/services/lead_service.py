@@ -19,7 +19,7 @@ class LeadService:
         return (
             self.db.query(Lead)
             .options(
-                joinedload(Lead.property).joinedload(Property.owner),
+                joinedload(Lead.linked_property).joinedload(Property.owner),
                 joinedload(Lead.owner),
                 joinedload(Lead.outreach_attempts),
             )
@@ -37,7 +37,7 @@ class LeadService:
         query = (
             self.db.query(Lead)
             .options(
-                joinedload(Lead.property),
+                joinedload(Lead.linked_property),
                 joinedload(Lead.owner),
             )
             .filter(Lead.is_deleted == False)

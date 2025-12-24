@@ -101,7 +101,7 @@ class Lead(Base):
     is_deleted = Column(Boolean, default=False, index=True)
     
     # Relationships
-    property = relationship("Property", back_populates="leads")
+    linked_property = relationship("Property", back_populates="leads")
     owner = relationship("Owner")
     outreach_attempts = relationship("OutreachAttempt", back_populates="lead", order_by="desc(OutreachAttempt.timestamp)")
     seller_deals = relationship("Deal", back_populates="seller_lead", foreign_keys="Deal.seller_lead_id")

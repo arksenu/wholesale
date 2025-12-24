@@ -73,7 +73,7 @@ class Deal(Base):
     is_deleted = Column(Boolean, default=False)
     
     # Relationships
-    property = relationship("Property", back_populates="deals")
+    linked_property = relationship("Property", back_populates="deals")
     seller_lead = relationship("Lead", back_populates="seller_deals", foreign_keys=[seller_lead_id])
     buyer_lead = relationship("Lead", back_populates="buyer_deals", foreign_keys=[buyer_lead_id])
     

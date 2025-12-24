@@ -21,6 +21,8 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
+  maxContentLength: Infinity,
+  maxBodyLength: Infinity,
 })
 
 // Properties API
@@ -283,14 +285,55 @@ export const analyticsApi = {
 
 // Import API
 export const importApi = {
-  upload: async (file: File) => {
+  upload: async (file: File, onProgress?: (percent: number) => void) => {
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('file', file, file.name)
     
-    const { data } = await api.post('/import/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    // Use XMLHttpRequest for better large file handling
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      
+      xhr.open('POST', `${API_URL}/api/import/upload`)
+      xhr.timeout = 600000 // 10 minutes
+      
+      // Track upload progress
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && onProgress) {
+          const percent = Math.round((event.loaded / event.total) * 100)
+          onProgress(percent)
+        }
+      }
+      
+      xhr.onload = () => {
+        console.log('Upload response:', xhr.status, xhr.responseText)
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText))
+          } catch {
+            resolve(xhr.responseText)
+          }
+        } else {
+          let errorMsg = `Upload failed: ${xhr.status}`
+          try {
+            const errorData = JSON.parse(xhr.responseText)
+            errorMsg = errorData.detail || errorMsg
+          } catch {}
+          reject(new Error(errorMsg))
+        }
+      }
+      
+      xhr.onerror = (e) => {
+        console.error('XHR error event:', e)
+        reject(new Error('Network error - check if the file contains special characters'))
+      }
+      
+      xhr.ontimeout = () => {
+        reject(new Error('Upload timed out - file may be too large'))
+      }
+      
+      console.log('Sending XHR request to:', `${API_URL}/api/import/upload`)
+      xhr.send(formData)
     })
-    return data
   },
 
   preview: async (fileId: string, rows: number = 10) => {
@@ -312,8 +355,11 @@ export const importApi = {
     formData.append('county', county)
     formData.append('state', state)
     
+    console.log('Starting import with mappings:', mappings)
+    
     const { data } = await api.post('/import/properties', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 1800000, // 30 minutes for large imports
     })
     return data
   },

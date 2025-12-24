@@ -85,8 +85,8 @@ class Property(Base):
     owner = relationship("Owner", back_populates="properties")
     transactions = relationship("Transaction", back_populates="property", order_by="desc(Transaction.sale_date)")
     mortgages = relationship("Mortgage", back_populates="property", order_by="desc(Mortgage.recording_date)")
-    leads = relationship("Lead", back_populates="property")
-    deals = relationship("Deal", back_populates="property")
+    leads = relationship("Lead", back_populates="linked_property")
+    deals = relationship("Deal", back_populates="linked_property")
     
     # Calculated fields (stored for performance)
     estimated_equity = Column(BigInteger)  # In cents

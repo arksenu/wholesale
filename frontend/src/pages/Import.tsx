@@ -22,7 +22,11 @@ interface ColumnMapping {
 const TARGET_FIELDS = [
   { value: '', label: 'Skip this column' },
   { value: 'parcel_id', label: 'Parcel ID' },
-  { value: 'address', label: 'Property Address' },
+  { value: 'address', label: 'Full Property Address' },
+  { value: 'street_number', label: 'Street Number (e.g. 2125)' },
+  { value: 'street_direction', label: 'Street Direction (e.g. N, S, E, W)' },
+  { value: 'street_name', label: 'Street Name (e.g. PENNSYLVANIA)' },
+  { value: 'street_suffix', label: 'Street Suffix (e.g. ST, AVE)' },
   { value: 'city', label: 'City' },
   { value: 'zip_code', label: 'Zip Code' },
   { value: 'owner_name', label: 'Owner Name' },
@@ -64,23 +68,36 @@ export default function Import() {
   const uploadMutation = useMutation({
     mutationFn: (file: File) => importApi.upload(file),
     onSuccess: async (data) => {
+      toast.dismiss('upload')
       setFileInfo(data)
+      
       // Get preview
-      const previewData = await importApi.preview(data.file_id)
-      setPreview(previewData)
-      
-      // Initialize mappings with detected mappings
-      const initialMappings = previewData.columns.map((col: string) => ({
-        source: col,
-        target: previewData.detected_mappings[col] || '',
-      }))
-      setMappings(initialMappings)
-      
-      setStep('mapping')
-      toast.success('File uploaded successfully')
+      try {
+        toast.loading('Loading preview...', { id: 'preview' })
+        const previewData = await importApi.preview(data.file_id)
+        toast.dismiss('preview')
+        setPreview(previewData)
+        
+        // Initialize mappings with detected mappings
+        const initialMappings = previewData.columns.map((col: string) => ({
+          source: col,
+          target: previewData.detected_mappings[col] || '',
+        }))
+        setMappings(initialMappings)
+        
+        setStep('mapping')
+        toast.success('File uploaded successfully')
+      } catch (previewError: any) {
+        toast.dismiss('preview')
+        console.error('Preview error:', previewError)
+        toast.error(`Upload succeeded but preview failed: ${previewError?.response?.data?.detail || previewError?.message || 'Unknown error'}`)
+      }
     },
-    onError: () => {
-      toast.error('Failed to upload file')
+    onError: (error: any) => {
+      toast.dismiss('upload')
+      console.error('Upload error:', error)
+      const message = error?.response?.data?.detail || error?.message || 'Failed to upload file'
+      toast.error(message)
     },
   })
 
@@ -88,21 +105,43 @@ export default function Import() {
     mutationFn: () => {
       if (!fileInfo) throw new Error('No file uploaded')
       const validMappings = mappings.filter(m => m.target)
+      console.log('Calling importProperties with:', fileInfo.file_id, validMappings)
       return importApi.importProperties(fileInfo.file_id, validMappings)
     },
     onSuccess: (data) => {
+      console.log('Import success:', data)
       setImportResult(data)
       setStep('complete')
       toast.success(`Imported ${data.imported} properties`)
     },
-    onError: () => {
-      toast.error('Import failed')
+    onError: (error: any) => {
+      console.error('Import error:', error)
+      toast.error(`Import failed: ${error?.message || 'Unknown error'}`)
     },
   })
 
-  const onDrop = useCallback((acceptedFiles: File[]) => {
+  const onDrop = useCallback((acceptedFiles: File[], rejectedFiles: any[]) => {
+    console.log('onDrop called', { acceptedFiles, rejectedFiles })
+    if (rejectedFiles.length > 0) {
+      const rejection = rejectedFiles[0]
+      console.log('File rejected:', rejection)
+      const errors = rejection.errors.map((e: any) => e.message).join(', ')
+      toast.error(`File rejected: ${errors}`)
+      return
+    }
     if (acceptedFiles.length > 0) {
-      uploadMutation.mutate(acceptedFiles[0])
+      const file = acceptedFiles[0]
+      console.log('Starting upload for file:', file.name, 'Size:', file.size, 'Type:', file.type)
+      
+      // Verify file is readable
+      try {
+        console.log('File object valid:', !!file, 'Size > 0:', file.size > 0)
+        toast.loading('Uploading file...', { id: 'upload' })
+        uploadMutation.mutate(file)
+      } catch (err) {
+        console.error('Error preparing file:', err)
+        toast.error('Error preparing file for upload')
+      }
     }
   }, [uploadMutation])
 
@@ -114,6 +153,20 @@ export default function Import() {
       'application/vnd.ms-excel': ['.xls'],
     },
     maxFiles: 1,
+    maxSize: 200 * 1024 * 1024, // 200MB
+    onDropRejected: (rejectedFiles) => {
+      rejectedFiles.forEach((file) => {
+        file.errors.forEach((err: any) => {
+          if (err.code === 'file-too-large') {
+            toast.error(`File is too large. Maximum size is 200MB`)
+          } else if (err.code === 'file-invalid-type') {
+            toast.error(`Invalid file type. Please upload CSV, XLS, or XLSX`)
+          } else {
+            toast.error(err.message)
+          }
+        })
+      })
+    },
   })
 
   const updateMapping = (index: number, target: string) => {
@@ -193,7 +246,7 @@ export default function Import() {
                   Drag and drop a file here, or click to select
                 </p>
                 <p className="text-sm text-gray-400">
-                  Supports CSV, XLS, and XLSX files up to 50MB
+                  Supports CSV, XLS, and XLSX files up to 200MB
                 </p>
               </>
             )}

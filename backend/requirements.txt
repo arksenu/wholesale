@@ -27,7 +27,6 @@ geopy==2.4.1
 
 # Address parsing and standardization
 usaddress==0.5.10
-postal==1.1.10
 
 # HTTP requests
 httpx==0.26.0
@@ -42,6 +41,7 @@ phonenumbers==8.13.27
 # Utilities
 python-dotenv==1.0.0
 orjson==3.9.10
+aiofiles==23.2.1
 
 # Testing
 pytest==7.4.4

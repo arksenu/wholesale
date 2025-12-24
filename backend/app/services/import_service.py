@@ -19,12 +19,42 @@ class ImportService:
     
     def preview_file(self, file_path: str, rows: int = 10) -> Dict[str, Any]:
         """Preview a file and return column info"""
+        import numpy as np
+        
         df = self._read_file(file_path, nrows=rows)
+        
+        # Replace NaN/Inf values with None for JSON serialization
+        df = df.replace([np.inf, -np.inf], np.nan)
+        
+        # Convert to records and clean NaN values manually
+        records = df.to_dict(orient="records")
+        clean_records = []
+        for record in records:
+            clean_record = {}
+            for key, value in record.items():
+                if pd.isna(value):
+                    clean_record[key] = None
+                elif isinstance(value, float) and (np.isnan(value) or np.isinf(value)):
+                    clean_record[key] = None
+                else:
+                    clean_record[key] = value
+            clean_records.append(clean_record)
+        
+        # Get total rows efficiently (don't load entire file)
+        try:
+            if file_path.endswith('.csv'):
+                # Count lines without loading entire file
+                with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                    total_rows = sum(1 for _ in f) - 1  # Subtract header
+            else:
+                total_rows = len(pd.read_excel(file_path))
+        except Exception:
+            total_rows = -1  # Unknown
         
         return {
             "columns": list(df.columns),
-            "sample_data": df.to_dict(orient="records"),
-            "total_rows": len(pd.read_csv(file_path)) if file_path.endswith('.csv') else len(pd.read_excel(file_path)),
+            "sample_data": clean_records,
+            "total_rows": total_rows,
             "detected_mappings": self._detect_column_mappings(df.columns.tolist())
         }
     
@@ -40,10 +70,14 @@ class ImportService:
         mappings = {}
         
         patterns = {
-            "parcel_id": r"parcel|pin|apn|id",
-            "address": r"address|street|property.?addr|site.?addr|location",
+            "parcel_id": r"parcel|pin|apn|stateparcelnumber",
+            "address": r"^address$|property.?addr|site.?addr|full.?addr|location.?addr",
+            "street_number": r"stnumber|street.?num|house.?num|^number$",
+            "street_direction": r"pre.?dir|street.?dir|direction",
+            "street_name": r"street.?name|^street$",
+            "street_suffix": r"suffix|street.?type",
             "city": r"city|municipality",
-            "state": r"state",
+            "state": r"^state$",
             "zip_code": r"zip|postal",
             "owner_name": r"owner|name|grantor|grantee",
             "mailing_address": r"mail.*addr|mailing.*addr|owner.*addr",
@@ -147,6 +181,14 @@ class ImportService:
             "state": config.state,
         }
         
+        # Track address parts for combining
+        address_parts = {
+            "street_number": "",
+            "street_direction": "",
+            "street_name": "",
+            "street_suffix": "",
+        }
+        
         for source_col, target_field in mapping.items():
             if source_col in row.index:
                 value = row[source_col]
@@ -158,11 +200,27 @@ class ImportService:
                 # Apply transformations
                 value = self._transform_value(target_field, value)
                 
-                if target_field.startswith("owner_") or target_field.startswith("mailing_"):
+                # Collect address parts
+                if target_field in address_parts:
+                    address_parts[target_field] = str(value).strip() if value else ""
+                elif target_field.startswith("owner_") or target_field.startswith("mailing_"):
                     # Owner fields - handle separately
                     data[target_field] = value
                 else:
                     data[target_field] = value
+        
+        # Combine address parts if no full address was provided
+        if not data.get("address") and any(address_parts.values()):
+            parts = []
+            if address_parts["street_number"]:
+                parts.append(address_parts["street_number"])
+            if address_parts["street_direction"]:
+                parts.append(address_parts["street_direction"])
+            if address_parts["street_name"]:
+                parts.append(address_parts["street_name"])
+            if address_parts["street_suffix"]:
+                parts.append(address_parts["street_suffix"])
+            data["address"] = " ".join(parts)
         
         return data
     
@@ -185,6 +243,13 @@ class ImportService:
                 return int(float(value))
             except (ValueError, TypeError):
                 return None
+        
+        # Street number - convert to int string (removes .0)
+        if field == "street_number":
+            try:
+                return str(int(float(value)))
+            except (ValueError, TypeError):
+                return str(value).replace(".0", "") if value else ""
         
         # Parse decimals
         if field in ["bathrooms", "lot_size_acres"]:
@@ -245,6 +310,7 @@ class ImportService:
         # Create or get owner
         owner = None
         if owner_data.get("name"):
+            owner_data["property_zip"] = data.get("zip_code", "")
             owner = self._get_or_create_owner(owner_data, data.get("address"), data.get("state", "IN"))
         
         # Create property
@@ -274,6 +340,7 @@ class ImportService:
         # Update owner if name changed
         if owner_data.get("name"):
             if not property.owner or property.owner.name != owner_data["name"]:
+                owner_data["property_zip"] = data.get("zip_code") or property.zip_code or ""
                 property.owner = self._get_or_create_owner(
                     owner_data, data.get("address") or property.address, 
                     data.get("state") or property.state
@@ -327,14 +394,21 @@ class ImportService:
             mailing_zip=mailing_zip,
         )
         
-        # Calculate absentee status
-        property_addr_normalized = (property_address or "").lower().strip()
-        mailing_addr_normalized = (owner_data.get("mailing_address") or "").lower().strip()
+        # Calculate absentee status with smart address comparison
+        property_zip = owner_data.get("property_zip", "")
+        mailing_zip = owner_data.get("mailing_zip", "")
         
+        property_key = self._normalize_address_for_comparison(property_address, property_zip)
+        mailing_key = self._normalize_address_for_comparison(
+            owner_data.get("mailing_address"), 
+            mailing_zip
+        )
+        
+        # Only mark as absentee if both addresses exist and are meaningfully different
         owner.is_absentee = bool(
-            mailing_addr_normalized and 
-            property_addr_normalized and 
-            mailing_addr_normalized != property_addr_normalized
+            property_key and 
+            mailing_key and 
+            property_key != mailing_key
         )
         
         owner.is_out_of_state = bool(
@@ -345,6 +419,76 @@ class ImportService:
         self.db.add(owner)
         return owner
     
+    def _normalize_address_for_comparison(self, address: str, zip_code: str = "") -> str:
+        """
+        Normalize an address for comparison to detect absentee owners.
+        Extracts: street number + normalized street name + zip (first 5 digits)
+        Ignores: unit numbers, apartment numbers, direction suffixes
+        """
+        if not address:
+            return ""
+        
+        import re
+        
+        addr = str(address).upper().strip()
+        
+        # Remove common unit/apartment identifiers
+        unit_patterns = [
+            r'\s*#\s*\d+.*$',           # #306, #A, etc.
+            r'\s*APT\.?\s*\w+.*$',      # APT 5, APT. A
+            r'\s*UNIT\.?\s*\w+.*$',     # UNIT 5, UNIT A
+            r'\s*STE\.?\s*\w+.*$',      # STE 100, SUITE 100
+            r'\s*SUITE\.?\s*\w+.*$',
+            r'\s*FL\.?\s*\d+.*$',       # FL 2, FLOOR 2
+            r'\s*FLOOR\.?\s*\d+.*$',
+            r'\s*BLDG\.?\s*\w+.*$',     # BLDG A
+            r'\s*BUILDING\.?\s*\w+.*$',
+        ]
+        for pattern in unit_patterns:
+            addr = re.sub(pattern, '', addr, flags=re.IGNORECASE)
+        
+        # Standardize street suffixes
+        suffix_map = {
+            r'\bAVENUE\b': 'AVE',
+            r'\bAV\b': 'AVE',
+            r'\bSTREET\b': 'ST',
+            r'\bDRIVE\b': 'DR',
+            r'\bDRV\b': 'DR',
+            r'\bBOULEVARD\b': 'BLVD',
+            r'\bROAD\b': 'RD',
+            r'\bLANE\b': 'LN',
+            r'\bCOURT\b': 'CT',
+            r'\bCIRCLE\b': 'CIR',
+            r'\bPLACE\b': 'PL',
+            r'\bTERRACE\b': 'TER',
+            r'\bPARKWAY\b': 'PKWY',
+            r'\bHIGHWAY\b': 'HWY',
+        }
+        for pattern, replacement in suffix_map.items():
+            addr = re.sub(pattern, replacement, addr)
+        
+        # Extract street number (first number in address)
+        street_num_match = re.match(r'^(\d+)', addr)
+        street_num = street_num_match.group(1) if street_num_match else ""
+        
+        # Remove the street number and any .0 artifacts
+        addr_without_num = re.sub(r'^\d+\.?\d*\s*', '', addr)
+        
+        # Remove directional prefixes/suffixes for comparison (N, S, E, W, NE, NW, SE, SW)
+        addr_without_num = re.sub(r'\b[NSEW]{1,2}\b\.?\s*', ' ', addr_without_num)
+        
+        # Extract just the street name (first word after removing number and direction)
+        words = addr_without_num.split()
+        street_name = words[0] if words else ""
+        
+        # Normalize zip to first 5 digits
+        zip_normalized = re.sub(r'[^0-9]', '', str(zip_code or ""))[:5]
+        
+        # Create comparison key: number + street name + zip
+        key = f"{street_num}|{street_name}|{zip_normalized}".strip("|")
+        
+        return key
+
     def _geocode_property(self, property: Property):
         """Geocode a property address"""
         full_address = f"{property.address}, {property.city}, {property.state} {property.zip_code}"

@@ -28,7 +28,7 @@ class AuditLog(Base):
     new_values = Column(JSONB, default=dict)
     
     # Additional context
-    metadata = Column(JSONB, default=dict)
+    extra_data = Column(JSONB, default=dict)
     
     # Timestamp
     timestamp = Column(DateTime, default=datetime.utcnow, index=True)

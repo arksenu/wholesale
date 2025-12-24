@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import os
 import uuid
 import json
+import aiofiles
 
 from app.core.database import get_db
 from app.core.config import settings
@@ -12,12 +13,15 @@ from app.schemas.common import ImportConfig, ImportMapping, ImportResult
 
 router = APIRouter()
 
+# Chunk size for streaming uploads (1MB)
+CHUNK_SIZE = 1024 * 1024
+
 
 @router.post("/upload")
 async def upload_file(
     file: UploadFile = File(...),
 ):
-    """Upload a file for import"""
+    """Upload a file for import - supports large files up to 200MB"""
     # Validate file type
     allowed_extensions = [".csv", ".xlsx", ".xls"]
     ext = os.path.splitext(file.filename)[1].lower()
@@ -35,15 +39,34 @@ async def upload_file(
     file_id = str(uuid.uuid4())
     file_path = os.path.join(settings.UPLOAD_DIR, f"{file_id}{ext}")
     
-    with open(file_path, "wb") as f:
-        content = await file.read()
-        f.write(content)
+    # Stream file to disk in chunks to handle large files
+    file_size = 0
+    try:
+        async with aiofiles.open(file_path, 'wb') as out_file:
+            while chunk := await file.read(CHUNK_SIZE):
+                file_size += len(chunk)
+                if file_size > settings.MAX_UPLOAD_SIZE:
+                    # Clean up partial file
+                    await out_file.close()
+                    os.remove(file_path)
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File too large. Maximum size: {settings.MAX_UPLOAD_SIZE // (1024 * 1024)}MB"
+                    )
+                await out_file.write(chunk)
+    except Exception as e:
+        # Clean up on error
+        if os.path.exists(file_path):
+            os.remove(file_path)
+        if isinstance(e, HTTPException):
+            raise
+        raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}")
     
     return {
         "file_id": file_id,
         "filename": file.filename,
         "path": file_path,
-        "size": len(content),
+        "size": file_size,
     }
 
 
