@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { 
   ArrowLeftIcon, 
   HomeIcon, 
@@ -7,10 +8,12 @@ import {
   CurrencyDollarIcon,
   DocumentTextIcon,
   PlusIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline'
 import Card from '../components/common/Card'
 import Button from '../components/common/Button'
 import Badge from '../components/common/Badge'
+import Input from '../components/common/Input'
 import { propertiesApi, leadsApi } from '../services/api'
 import toast from 'react-hot-toast'
 
@@ -31,12 +34,51 @@ function formatDate(dateStr?: string) {
 export default function PropertyDetail() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [isEditing, setIsEditing] = useState(false)
+  const [editData, setEditData] = useState<{
+    bedrooms?: number
+    bathrooms?: number
+    sqft?: number
+    year_built?: number
+    lot_size_sqft?: number
+  }>({})
 
   const { data: property, isLoading } = useQuery({
     queryKey: ['property', id],
     queryFn: () => propertiesApi.get(Number(id)),
     enabled: !!id,
   })
+
+  const handleEdit = () => {
+    if (property) {
+      setEditData({
+        bedrooms: property.bedrooms,
+        bathrooms: property.bathrooms,
+        sqft: property.sqft,
+        year_built: property.year_built,
+        lot_size_sqft: property.lot_size_sqft,
+      })
+      setIsEditing(true)
+    }
+  }
+
+  const handleCancelEdit = () => {
+    setIsEditing(false)
+    setEditData({})
+  }
+
+  const handleSaveEdit = async () => {
+    if (!id) return
+    try {
+      await propertiesApi.update(Number(id), editData)
+      toast.success('Property updated successfully')
+      setIsEditing(false)
+      queryClient.invalidateQueries({ queryKey: ['property', id] })
+    } catch (error) {
+      toast.error('Failed to update property')
+    }
+  }
 
   const handleCreateLead = async () => {
     if (!id) return
@@ -84,11 +126,25 @@ export default function PropertyDetail() {
           </div>
         </div>
         <div className="flex gap-3">
-          <Button variant="outline">Edit</Button>
-          <Button onClick={handleCreateLead}>
-            <PlusIcon className="h-5 w-5 mr-2" />
-            Create Lead
-          </Button>
+          {isEditing ? (
+            <>
+              <Button variant="outline" onClick={handleCancelEdit}>
+                <XMarkIcon className="h-5 w-5 mr-2" />
+                Cancel
+              </Button>
+              <Button onClick={handleSaveEdit}>
+                Save Changes
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={handleEdit}>Edit</Button>
+              <Button onClick={handleCreateLead}>
+                <PlusIcon className="h-5 w-5 mr-2" />
+                Create Lead
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
@@ -120,23 +176,68 @@ export default function PropertyDetail() {
             </div>
             <div>
               <p className="text-sm text-gray-500">Year Built</p>
-              <p className="font-medium">{property.year_built || '-'}</p>
+              {isEditing ? (
+                <Input
+                  type="number"
+                  value={editData.year_built || ''}
+                  onChange={(e) => setEditData({ ...editData, year_built: e.target.value ? parseInt(e.target.value) : undefined })}
+                  className="mt-1"
+                />
+              ) : (
+                <p className="font-medium">{property.year_built || '-'}</p>
+              )}
             </div>
             <div>
               <p className="text-sm text-gray-500">Bedrooms</p>
-              <p className="font-medium">{property.bedrooms || '-'}</p>
+              {isEditing ? (
+                <Input
+                  type="number"
+                  value={editData.bedrooms || ''}
+                  onChange={(e) => setEditData({ ...editData, bedrooms: e.target.value ? parseInt(e.target.value) : undefined })}
+                  className="mt-1"
+                />
+              ) : (
+                <p className="font-medium">{property.bedrooms || '-'}</p>
+              )}
             </div>
             <div>
               <p className="text-sm text-gray-500">Bathrooms</p>
-              <p className="font-medium">{property.bathrooms || '-'}</p>
+              {isEditing ? (
+                <Input
+                  type="number"
+                  value={editData.bathrooms || ''}
+                  onChange={(e) => setEditData({ ...editData, bathrooms: e.target.value ? parseFloat(e.target.value) : undefined })}
+                  className="mt-1"
+                />
+              ) : (
+                <p className="font-medium">{property.bathrooms || '-'}</p>
+              )}
             </div>
             <div>
               <p className="text-sm text-gray-500">Sqft</p>
-              <p className="font-medium">{property.sqft?.toLocaleString() || '-'}</p>
+              {isEditing ? (
+                <Input
+                  type="number"
+                  value={editData.sqft || ''}
+                  onChange={(e) => setEditData({ ...editData, sqft: e.target.value ? parseInt(e.target.value) : undefined })}
+                  className="mt-1"
+                />
+              ) : (
+                <p className="font-medium">{property.sqft?.toLocaleString() || '-'}</p>
+              )}
             </div>
             <div>
               <p className="text-sm text-gray-500">Lot Size</p>
-              <p className="font-medium">{property.lot_size_sqft?.toLocaleString() || '-'} sqft</p>
+              {isEditing ? (
+                <Input
+                  type="number"
+                  value={editData.lot_size_sqft || ''}
+                  onChange={(e) => setEditData({ ...editData, lot_size_sqft: e.target.value ? parseInt(e.target.value) : undefined })}
+                  className="mt-1"
+                />
+              ) : (
+                <p className="font-medium">{property.lot_size_sqft?.toLocaleString() || '-'} sqft</p>
+              )}
             </div>
             <div>
               <p className="text-sm text-gray-500">County</p>
@@ -205,7 +306,7 @@ export default function PropertyDetail() {
             <div>
               <p className="text-sm text-gray-500">Equity %</p>
               <p className="font-medium">
-                {property.equity_percentage ? `${property.equity_percentage.toFixed(1)}%` : '-'}
+                {property.equity_percentage ? `${Number(property.equity_percentage).toFixed(1)}%` : '-'}
               </p>
             </div>
             <div>
@@ -229,7 +330,7 @@ export default function PropertyDetail() {
             <div>
               <p className="text-sm text-gray-500">Years Owned</p>
               <p className="font-medium">
-                {property.years_owned ? `${property.years_owned.toFixed(1)} years` : '-'}
+                {property.years_owned ? `${Number(property.years_owned).toFixed(1)} years` : '-'}
               </p>
             </div>
           </div>

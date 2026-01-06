@@ -171,8 +171,8 @@ export default function SellerLeads() {
       render: (lead: Lead) => (
         <div>
           <div className="font-medium">{formatCurrency(lead.property?.estimated_equity)}</div>
-          {lead.property?.equity_percentage && (
-            <div className="text-sm text-gray-500">{lead.property.equity_percentage.toFixed(0)}%</div>
+          {lead.property?.equity_percentage != null && (
+            <div className="text-sm text-gray-500">{Number(lead.property.equity_percentage).toFixed(0)}%</div>
           )}
         </div>
       ),

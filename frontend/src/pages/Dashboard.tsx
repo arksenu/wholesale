@@ -195,15 +195,15 @@ export default function Dashboard() {
           <div className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Contact Rate</span>
-              <span className="font-semibold">{metrics?.seller_leads.contact_rate.toFixed(1) || 0}%</span>
+              <span className="font-semibold">{Number(metrics?.seller_leads.contact_rate || 0).toFixed(1)}%</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Appointment Rate</span>
-              <span className="font-semibold">{metrics?.seller_leads.appointment_rate.toFixed(1) || 0}%</span>
+              <span className="font-semibold">{Number(metrics?.seller_leads.appointment_rate || 0).toFixed(1)}%</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-gray-600">Contract Rate</span>
-              <span className="font-semibold">{metrics?.seller_leads.contract_rate.toFixed(1) || 0}%</span>
+              <span className="font-semibold">{Number(metrics?.seller_leads.contract_rate || 0).toFixed(1)}%</span>
             </div>
             <div className="flex justify-between items-center">
               <span className="text-gray-600">With Phone</span>

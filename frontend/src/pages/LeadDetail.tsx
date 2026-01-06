@@ -196,9 +196,9 @@ export default function LeadDetail() {
                   <p className="text-sm text-gray-500">Est. Equity</p>
                   <p className="font-medium text-green-600">
                     {formatCurrency(lead.property.estimated_equity)}
-                    {lead.property.equity_percentage && (
+                    {lead.property.equity_percentage != null && (
                       <span className="text-gray-500 ml-1">
-                        ({lead.property.equity_percentage.toFixed(0)}%)
+                        ({Number(lead.property.equity_percentage).toFixed(0)}%)
                       </span>
                     )}
                   </p>

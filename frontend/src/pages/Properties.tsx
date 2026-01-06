@@ -43,9 +43,15 @@ export default function Properties() {
   // Parse filters from URL
   const filters: PropertyFilters = {
     is_absentee: searchParams.get('is_absentee') === 'true' ? true : undefined,
+    is_out_of_state_absentee: searchParams.get('is_out_of_state_absentee') === 'true' ? true : undefined,
     is_high_equity: searchParams.get('is_high_equity') === 'true' ? true : undefined,
     is_free_and_clear: searchParams.get('is_free_and_clear') === 'true' ? true : undefined,
     is_tax_delinquent: searchParams.get('is_tax_delinquent') === 'true' ? true : undefined,
+    has_code_violations: searchParams.get('has_code_violations') === 'true' ? true : undefined,
+    is_tired_landlord: searchParams.get('is_tired_landlord') === 'true' ? true : undefined,
+    is_corporate_owned: searchParams.get('is_corporate_owned') === 'true' ? true : undefined,
+    is_trust_owned: searchParams.get('is_trust_owned') === 'true' ? true : undefined,
+    is_individual_owner: searchParams.get('is_individual_owner') === 'true' ? true : undefined,
     min_estimated_value: searchParams.get('min_estimated_value') ? parseInt(searchParams.get('min_estimated_value')!) : undefined,
     max_estimated_value: searchParams.get('max_estimated_value') ? parseInt(searchParams.get('max_estimated_value')!) : undefined,
     min_bedrooms: searchParams.get('min_bedrooms') ? parseInt(searchParams.get('min_bedrooms')!) : undefined,
@@ -124,9 +130,14 @@ export default function Properties() {
       render: (property: Property) => (
         <div>
           <div className="text-gray-900">{property.owner?.name || '-'}</div>
-          {property.owner?.is_absentee && (
-            <Badge color="yellow" size="sm">Absentee</Badge>
-          )}
+          <div className="flex gap-1 flex-wrap mt-1">
+            {property.owner?.is_absentee && (
+              <Badge color="yellow" size="sm">Absentee</Badge>
+            )}
+            {property.owner?.is_out_of_state && (
+              <Badge color="yellow" size="sm">Out of State</Badge>
+            )}
+          </div>
         </div>
       ),
     },
@@ -169,8 +180,8 @@ export default function Properties() {
       render: (property: Property) => (
         <div>
           <div className="font-medium">{formatCurrency(property.estimated_equity)}</div>
-          {property.equity_percentage && (
-            <div className="text-sm text-gray-500">{property.equity_percentage.toFixed(0)}%</div>
+          {property.equity_percentage != null && (
+            <div className="text-sm text-gray-500">{Number(property.equity_percentage).toFixed(0)}%</div>
           )}
         </div>
       ),

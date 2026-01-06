@@ -95,6 +95,9 @@ class ImportService:
             "property_type": r"property.*type|land.*use|class|zoning",
             "sale_date": r"sale.*date|transfer.*date|recorded.*date",
             "sale_price": r"sale.*price|sale.*amount|price|consideration",
+            "is_tax_delinquent": r"tax.*delin|delinquent|tax.*lien",
+            "is_vacant": r"vacant|occupancy",
+            "has_code_violations": r"code.*viol|violation",
         }
         
         for col in columns:
@@ -269,6 +272,13 @@ class ImportService:
         if field == "property_type":
             return self._map_property_type(str(value))
         
+        # Parse boolean fields
+        if field in ["is_tax_delinquent", "is_vacant", "has_code_violations"]:
+            if isinstance(value, bool):
+                return value
+            str_val = str(value).lower().strip()
+            return str_val in ["true", "yes", "1", "y", "t", "x"]
+        
         # Clean strings
         if isinstance(value, str):
             return value.strip()
@@ -320,6 +330,9 @@ class ImportService:
         
         self.db.add(property)
         
+        # Calculate equity and free & clear status
+        self._calculate_equity_fields(property)
+        
         # Try to geocode
         if data.get("address") and data.get("city"):
             self._geocode_property(property)
@@ -352,6 +365,9 @@ class ImportService:
                 setattr(property, field, value)
         
         property.last_updated = datetime.utcnow()
+        
+        # Recalculate equity fields
+        self._calculate_equity_fields(property)
         
         return property
     
@@ -419,6 +435,31 @@ class ImportService:
         self.db.add(owner)
         return owner
     
+    def _calculate_equity_fields(self, property: Property):
+        """Calculate equity and free & clear status for a property"""
+        # Use assessed value as estimated market value if not set
+        if not property.estimated_market_value and property.assessed_value:
+            property.estimated_market_value = property.assessed_value
+        
+        if property.estimated_market_value:
+            # Calculate mortgage balance from related mortgages (if any loaded)
+            total_mortgage = 0
+            if hasattr(property, 'mortgages') and property.mortgages:
+                total_mortgage = sum(
+                    m.estimated_remaining_balance or 0
+                    for m in property.mortgages
+                    if not m.is_released
+                )
+            
+            property.estimated_equity = property.estimated_market_value - total_mortgage
+            if property.estimated_market_value > 0:
+                property.equity_percentage = (
+                    property.estimated_equity / property.estimated_market_value * 100
+                )
+            
+            # Property is free and clear if no mortgage balance
+            property.is_free_and_clear = total_mortgage == 0
+
     def _normalize_address_for_comparison(self, address: str, zip_code: str = "") -> str:
         """
         Normalize an address for comparison to detect absentee owners.

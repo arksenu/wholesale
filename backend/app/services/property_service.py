@@ -404,3 +404,43 @@ class PropertyService:
             "cities": sorted([c[0] for c in cities if c[0]]),
             "neighborhoods": sorted([n[0] for n in neighborhoods if n[0]]),
         }
+    
+    def recalculate_all_fields(self) -> int:
+        """Recalculate equity and status fields for all properties"""
+        properties = (
+            self.db.query(Property)
+            .options(joinedload(Property.mortgages))
+            .filter(Property.is_deleted == False)
+            .all()
+        )
+        
+        count = 0
+        for property in properties:
+            # Use assessed value as market value if not set
+            if not property.estimated_market_value and property.assessed_value:
+                property.estimated_market_value = property.assessed_value
+            
+            if property.estimated_market_value:
+                # Calculate mortgage balance
+                total_mortgage = sum(
+                    m.estimated_remaining_balance or 0
+                    for m in property.mortgages
+                    if not m.is_released
+                )
+                
+                property.estimated_equity = property.estimated_market_value - total_mortgage
+                if property.estimated_market_value > 0:
+                    property.equity_percentage = (
+                        property.estimated_equity / property.estimated_market_value * 100
+                    )
+                
+                # Property is free and clear if no mortgage balance
+                property.is_free_and_clear = total_mortgage == 0
+                count += 1
+            
+            # Commit in batches
+            if count % 500 == 0:
+                self.db.commit()
+        
+        self.db.commit()
+        return count

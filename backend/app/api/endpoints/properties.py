@@ -203,3 +203,15 @@ def export_properties(
         "count": len(properties),
         "format": format
     }
+
+
+@router.post("/recalculate-fields")
+def recalculate_fields(db: Session = Depends(get_db)):
+    """Recalculate equity and status fields for all properties"""
+    service = PropertyService(db)
+    count = service.recalculate_all_fields()
+    
+    return {
+        "status": "success",
+        "properties_updated": count
+    }
