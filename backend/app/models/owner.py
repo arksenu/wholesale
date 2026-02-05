@@ -45,9 +45,19 @@ class Owner(Base):
     property_count = Column(Integer, default=1)
     total_portfolio_value = Column(BigInteger, default=0)  # In cents
     
-    # Contact info (if available from public records)
-    phone = Column(String(20))
-    email = Column(String(255))
+    # Contact info (if available from public records or skip trace)
+    phone = Column(String(20))  # Primary phone
+    email = Column(String(255))  # Primary email
+    
+    # Multiple phones/emails from skip trace (BatchLeads format)
+    # phones: [{"number": "123...", "type": "mobile", "dnc": false}, ...]
+    phones = Column(JSONB, default=list)
+    emails = Column(JSONB, default=list)  # [{"address": "...", "status": "valid"}, ...]
+    
+    # Additional flags
+    is_litigator = Column(Boolean, default=False)  # Has litigation history
+    do_not_contact = Column(Boolean, default=False)
+    contact_obtained = Column(Boolean, default=False)
     
     # Additional data
     additional_data = Column(JSONB, default=dict)

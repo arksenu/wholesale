@@ -9,6 +9,11 @@ import {
   DocumentTextIcon,
   PlusIcon,
   XMarkIcon,
+  PhoneIcon,
+  EnvelopeIcon,
+  ChartBarIcon,
+  ExclamationTriangleIcon,
+  BuildingStorefrontIcon,
 } from '@heroicons/react/24/outline'
 import Card from '../components/common/Card'
 import Button from '../components/common/Button'
@@ -156,6 +161,9 @@ export default function PropertyDetail() {
         {property.is_tax_delinquent && <Badge color="red">Tax Delinquent</Badge>}
         {property.has_code_violations && <Badge color="red">Code Violations</Badge>}
         {property.is_vacant && <Badge color="purple">Vacant</Badge>}
+        {property.is_in_foreclosure && <Badge color="red">Foreclosure</Badge>}
+        {property.is_listed && <Badge color="blue">Listed on MLS</Badge>}
+        {property.list_source && <Badge color="gray">{property.list_source}</Badge>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -320,22 +328,182 @@ export default function PropertyDetail() {
           </div>
         </Card>
 
-        {/* Years Owned */}
+        {/* Ownership & Last Sale */}
         <Card>
           <div className="flex items-center gap-2 mb-4">
             <DocumentTextIcon className="h-5 w-5 text-gray-400" />
             <h2 className="text-lg font-semibold">Ownership History</h2>
           </div>
-          <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-sm text-gray-500">Years Owned</p>
               <p className="font-medium">
                 {property.years_owned ? `${Number(property.years_owned).toFixed(1)} years` : '-'}
               </p>
             </div>
+            <div>
+              <p className="text-sm text-gray-500">Last Sale Date</p>
+              <p className="font-medium">{property.last_sale_date ? formatDate(property.last_sale_date) : '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Last Sale Price</p>
+              <p className="font-medium">{formatCurrency(property.last_sale_price)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Total Loan Balance</p>
+              <p className="font-medium">{formatCurrency(property.total_loan_balance)}</p>
+            </div>
           </div>
         </Card>
       </div>
+
+      {/* Investment Analysis - only show if ARV data exists */}
+      {(property.arv || property.spread) && (
+        <Card>
+          <div className="flex items-center gap-2 mb-4">
+            <ChartBarIcon className="h-5 w-5 text-gray-400" />
+            <h2 className="text-lg font-semibold">Investment Analysis</h2>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p className="text-sm text-gray-500">ARV (After Repair Value)</p>
+              <p className="text-xl font-bold text-blue-600">{formatCurrency(property.arv)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Spread</p>
+              <p className="text-xl font-bold text-green-600">{formatCurrency(property.spread)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">% of ARV</p>
+              <p className="font-medium">
+                {property.arv_percentage ? `${Number(property.arv_percentage).toFixed(0)}%` : '-'}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">LTV %</p>
+              <p className="font-medium">
+                {property.ltv_percentage ? `${Number(property.ltv_percentage).toFixed(1)}%` : '-'}
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* MLS Listing Info - only show if listed */}
+      {property.is_listed && (
+        <Card>
+          <div className="flex items-center gap-2 mb-4">
+            <BuildingStorefrontIcon className="h-5 w-5 text-gray-400" />
+            <h2 className="text-lg font-semibold">MLS Listing</h2>
+            <Badge color="blue" size="sm">{property.mls_status || 'Active'}</Badge>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <p className="text-sm text-gray-500">Listing Price</p>
+              <p className="text-xl font-bold">{formatCurrency(property.mls_listing_price)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Listed Date</p>
+              <p className="font-medium">{property.mls_listing_date ? formatDate(property.mls_listing_date) : '-'}</p>
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">Days on Market</p>
+              <p className="font-medium">{property.mls_days_on_market ?? '-'}</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Foreclosure Info - only show if in foreclosure */}
+      {property.is_in_foreclosure && (
+        <Card className="border-red-200 bg-red-50">
+          <div className="flex items-center gap-2 mb-4">
+            <ExclamationTriangleIcon className="h-5 w-5 text-red-500" />
+            <h2 className="text-lg font-semibold text-red-700">Foreclosure Status</h2>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm text-gray-500">Status</p>
+              <p className="font-medium capitalize">{property.foreclosure_status || 'In Foreclosure'}</p>
+            </div>
+            {property.foreclosure_auction_date && (
+              <div>
+                <p className="text-sm text-gray-500">Auction Date</p>
+                <p className="font-medium text-red-600">{formatDate(property.foreclosure_auction_date)}</p>
+              </div>
+            )}
+            {property.foreclosure_recording_date && (
+              <div>
+                <p className="text-sm text-gray-500">Recording Date</p>
+                <p className="font-medium">{formatDate(property.foreclosure_recording_date)}</p>
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Owner Contact Info - only show if phones or emails exist */}
+      {property.owner && (property.owner.phones?.length > 0 || property.owner.emails?.length > 0 || property.owner.phone || property.owner.email) && (
+        <Card>
+          <div className="flex items-center gap-2 mb-4">
+            <PhoneIcon className="h-5 w-5 text-gray-400" />
+            <h2 className="text-lg font-semibold">Owner Contact Info</h2>
+            {property.owner.contact_obtained && <Badge color="green" size="sm">Verified</Badge>}
+            {property.owner.is_litigator && <Badge color="red" size="sm">Litigator</Badge>}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Phones */}
+            <div>
+              <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                <PhoneIcon className="h-4 w-4" /> Phone Numbers
+              </h3>
+              {property.owner.phones && property.owner.phones.length > 0 ? (
+                <div className="space-y-2">
+                  {property.owner.phones.map((phone, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <a href={`tel:${phone.number}`} className="text-primary-600 hover:underline font-medium">
+                        {phone.number}
+                      </a>
+                      {phone.type && <Badge color="gray" size="sm">{phone.type}</Badge>}
+                      {phone.dnc && <Badge color="red" size="sm">DNC</Badge>}
+                    </div>
+                  ))}
+                </div>
+              ) : property.owner.phone ? (
+                <a href={`tel:${property.owner.phone}`} className="text-primary-600 hover:underline font-medium">
+                  {property.owner.phone}
+                </a>
+              ) : (
+                <p className="text-gray-400">No phone numbers</p>
+              )}
+            </div>
+            
+            {/* Emails */}
+            <div>
+              <h3 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-1">
+                <EnvelopeIcon className="h-4 w-4" /> Email Addresses
+              </h3>
+              {property.owner.emails && property.owner.emails.length > 0 ? (
+                <div className="space-y-2">
+                  {property.owner.emails.map((email, idx) => (
+                    <div key={idx}>
+                      <a href={`mailto:${email.address}`} className="text-primary-600 hover:underline">
+                        {email.address}
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              ) : property.owner.email ? (
+                <a href={`mailto:${property.owner.email}`} className="text-primary-600 hover:underline">
+                  {property.owner.email}
+                </a>
+              ) : (
+                <p className="text-gray-400">No email addresses</p>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Transaction History */}
       {property.transactions && property.transactions.length > 0 && (

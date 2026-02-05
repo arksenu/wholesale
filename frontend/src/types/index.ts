@@ -1,6 +1,17 @@
 // Property Types
 export type PropertyType = 'sfr' | 'multi_family' | 'condo' | 'townhouse' | 'land' | 'commercial' | 'mobile_home' | 'other'
 
+export interface OwnerPhone {
+  number: string
+  type?: string
+  dnc?: boolean
+}
+
+export interface OwnerEmail {
+  address: string
+  status?: string
+}
+
 export interface Owner {
   id: number
   name: string
@@ -8,7 +19,16 @@ export interface Owner {
   is_absentee: boolean
   is_out_of_state: boolean
   mailing_address?: string
+  mailing_city?: string
+  mailing_state?: string
+  mailing_zip?: string
   property_count: number
+  phone?: string
+  email?: string
+  phones?: OwnerPhone[]
+  emails?: OwnerEmail[]
+  is_litigator?: boolean
+  contact_obtained?: boolean
 }
 
 export interface Transaction {
@@ -39,11 +59,13 @@ export interface Property {
   zip_code?: string
   county: string
   property_type?: PropertyType
+  property_type_detail?: string
   bedrooms?: number
   bathrooms?: number
   sqft?: number
   lot_size_sqft?: number
   year_built?: number
+  unit_count?: number
   assessed_value?: number
   land_value?: number
   improvement_value?: number
@@ -51,12 +73,37 @@ export interface Property {
   latitude?: number
   longitude?: number
   is_vacant: boolean
+  is_owner_occupied?: boolean
   has_code_violations: boolean
   is_tax_delinquent: boolean
   estimated_equity?: number
   equity_percentage?: number
   years_owned?: number
   is_free_and_clear: boolean
+  // Investment analysis
+  arv?: number
+  arv_percentage?: number
+  spread?: number
+  // Loan info
+  total_loan_balance?: number
+  ltv_percentage?: number
+  // Last sale
+  last_sale_date?: string
+  last_sale_price?: number
+  // Foreclosure
+  is_in_foreclosure?: boolean
+  foreclosure_status?: string
+  foreclosure_auction_date?: string
+  foreclosure_recording_date?: string
+  // MLS
+  is_listed?: boolean
+  mls_status?: string
+  mls_listing_date?: string
+  mls_listing_price?: number
+  mls_days_on_market?: number
+  // Meta
+  list_source?: string
+  tags?: string[]
   owner?: Owner
   transactions?: Transaction[]
   mortgages?: Mortgage[]

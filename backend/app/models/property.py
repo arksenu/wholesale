@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, BigInteger, String, Text, Boolean, DateTime, 
+    Column, Integer, BigInteger, String, Text, Boolean, DateTime, Date,
     ForeignKey, Numeric, Enum as SQLEnum, Index
 )
 from sqlalchemy.orm import relationship
@@ -39,6 +39,7 @@ class Property(Base):
     
     # Property characteristics
     property_type = Column(SQLEnum(PropertyType), default=PropertyType.SFR, index=True)
+    property_type_detail = Column(String(100))  # More specific type from data source
     bedrooms = Column(Integer)
     bathrooms = Column(Numeric(3, 1))
     sqft = Column(Integer)
@@ -46,6 +47,7 @@ class Property(Base):
     lot_size_acres = Column(Numeric(10, 4))
     year_built = Column(Integer, index=True)
     stories = Column(Integer)
+    unit_count = Column(Integer)  # For multi-family
     
     # Assessed values (stored in cents)
     assessed_value = Column(BigInteger)  # Total assessed value in cents
@@ -54,6 +56,15 @@ class Property(Base):
     
     # Estimated market value (calculated or from external source)
     estimated_market_value = Column(BigInteger)  # In cents
+    
+    # Investment analysis (from BatchLeads/PropStream etc)
+    arv = Column(BigInteger)  # After Repair Value in cents
+    arv_percentage = Column(Numeric(5, 2))  # Current value as % of ARV
+    spread = Column(BigInteger)  # ARV - Current Value in cents
+    
+    # Loan/Mortgage summary (denormalized for quick filtering)
+    total_loan_balance = Column(BigInteger)  # Total outstanding loans in cents
+    ltv_percentage = Column(Numeric(5, 2))  # Loan to Value ratio
     
     # Geographic data
     latitude = Column(Numeric(10, 7))
@@ -65,14 +76,38 @@ class Property(Base):
     neighborhood = Column(String(255))
     
     # Status flags
-    is_vacant = Column(Boolean, default=False)
+    is_vacant = Column(Boolean, default=False, index=True)
+    is_owner_occupied = Column(Boolean, default=True)
     has_code_violations = Column(Boolean, default=False)
     is_tax_delinquent = Column(Boolean, default=False, index=True)
     
-    # Additional data
+    # Foreclosure status
+    is_in_foreclosure = Column(Boolean, default=False, index=True)
+    foreclosure_status = Column(String(50))  # pre-foreclosure, auction, bank-owned, etc.
+    foreclosure_auction_date = Column(Date)
+    foreclosure_recording_date = Column(Date)
+    foreclosure_document_type = Column(String(100))
+    foreclosure_default_amount = Column(BigInteger)  # In cents
+    
+    # MLS/Listing status
+    is_listed = Column(Boolean, default=False, index=True)
+    mls_status = Column(String(50))  # active, pending, sold, expired, etc.
+    mls_listing_date = Column(Date)
+    mls_listing_price = Column(BigInteger)  # In cents
+    mls_days_on_market = Column(Integer)
+    
+    # Last sale info (denormalized for quick access)
+    last_sale_date = Column(Date)
+    last_sale_price = Column(BigInteger)  # In cents
+    
+    # Additional data (for any unmapped fields)
     legal_description = Column(Text)
     zoning = Column(String(50))
     additional_data = Column(JSONB, default=dict)
+    
+    # Tags/Lists from external sources
+    tags = Column(JSONB, default=list)  # ["tired_landlord", "high_equity", etc.]
+    list_source = Column(String(100))  # Which list this came from
     
     # Metadata
     data_source = Column(String(100))

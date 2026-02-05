@@ -72,6 +72,15 @@ class PropertyUpdate(BaseModel):
     is_tax_delinquent: Optional[bool] = None
 
 
+class OwnerPhone(BaseModel):
+    number: str
+    type: Optional[str] = None
+    dnc: Optional[bool] = False
+
+class OwnerEmail(BaseModel):
+    address: str
+    status: Optional[str] = None
+
 class OwnerSummary(BaseModel):
     id: int
     name: str
@@ -79,7 +88,16 @@ class OwnerSummary(BaseModel):
     is_absentee: bool
     is_out_of_state: bool
     mailing_address: Optional[str] = None
+    mailing_city: Optional[str] = None
+    mailing_state: Optional[str] = None
+    mailing_zip: Optional[str] = None
     property_count: int = 1
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    phones: Optional[List[OwnerPhone]] = None
+    emails: Optional[List[OwnerEmail]] = None
+    is_litigator: Optional[bool] = False
+    contact_obtained: Optional[bool] = False
     
     class Config:
         from_attributes = True
@@ -113,11 +131,44 @@ class MortgageSummary(BaseModel):
 class PropertyResponse(PropertyBase):
     id: int
     
+    # Additional property details
+    property_type_detail: Optional[str] = None
+    unit_count: Optional[int] = None
+    is_owner_occupied: Optional[bool] = None
+    
     # Calculated fields
     estimated_equity: Optional[int] = None
     equity_percentage: Optional[Decimal] = None
     years_owned: Optional[Decimal] = None
     is_free_and_clear: bool = False
+    
+    # Investment analysis
+    arv: Optional[int] = None
+    arv_percentage: Optional[Decimal] = None
+    spread: Optional[int] = None
+    total_loan_balance: Optional[int] = None
+    ltv_percentage: Optional[Decimal] = None
+    
+    # Last sale info
+    last_sale_date: Optional[date] = None
+    last_sale_price: Optional[int] = None
+    
+    # Foreclosure
+    is_in_foreclosure: bool = False
+    foreclosure_status: Optional[str] = None
+    foreclosure_auction_date: Optional[date] = None
+    foreclosure_recording_date: Optional[date] = None
+    
+    # MLS listing
+    is_listed: bool = False
+    mls_status: Optional[str] = None
+    mls_listing_date: Optional[date] = None
+    mls_listing_price: Optional[int] = None
+    mls_days_on_market: Optional[int] = None
+    
+    # Tags/Source
+    tags: Optional[List[str]] = None
+    list_source: Optional[str] = None
     
     # Related data
     owner: Optional[OwnerSummary] = None

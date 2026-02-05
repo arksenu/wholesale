@@ -436,7 +436,19 @@ class PropertyService:
                 
                 # Property is free and clear if no mortgage balance
                 property.is_free_and_clear = total_mortgage == 0
-                count += 1
+            
+            # Auto-set is_listed if MLS status indicates active listing
+            if property.mls_status:
+                status_lower = str(property.mls_status).lower()
+                property.is_listed = status_lower in ['active', 'pending', 'coming soon', 'yes', 'true', '1']
+            
+            # Auto-set is_in_foreclosure if foreclosure status exists
+            if property.foreclosure_status:
+                status_lower = str(property.foreclosure_status).lower()
+                if status_lower and status_lower not in ['no', 'none', 'false', '0', '']:
+                    property.is_in_foreclosure = True
+            
+            count += 1
             
             # Commit in batches
             if count % 500 == 0:

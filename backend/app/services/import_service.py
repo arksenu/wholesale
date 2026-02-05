@@ -70,38 +70,105 @@ class ImportService:
         mappings = {}
         
         patterns = {
-            "parcel_id": r"parcel|pin|apn|stateparcelnumber",
-            "address": r"^address$|property.?addr|site.?addr|full.?addr|location.?addr",
+            # Core property identifiers
+            "parcel_id": r"^apn$|parcel|pin|stateparcelnumber",
+            "address": r"^address$|^property.?addr|site.?addr|full.?addr|location.?addr",
             "street_number": r"stnumber|street.?num|house.?num|^number$",
             "street_direction": r"pre.?dir|street.?dir|direction",
             "street_name": r"street.?name|^street$",
             "street_suffix": r"suffix|street.?type",
-            "city": r"city|municipality",
-            "state": r"^state$",
-            "zip_code": r"zip|postal",
-            "owner_name": r"owner|name|grantor|grantee",
+            "city": r"^city$|^property.?city|municipality",
+            "state": r"^state$|^property.?state",
+            "zip_code": r"^zip|^property.?zip|postal",
+            "county": r"^county$|^property.?county",
+            
+            # Owner info
+            "owner_name": r"^owner|^last.?name|grantor|grantee",
+            "owner_first_name": r"^first.?name",
             "mailing_address": r"mail.*addr|mailing.*addr|owner.*addr",
             "mailing_city": r"mail.*city|mailing.*city|owner.*city",
             "mailing_state": r"mail.*state|mailing.*state|owner.*state",
             "mailing_zip": r"mail.*zip|mailing.*zip|owner.*zip",
-            "assessed_value": r"assessed|total.*value|market.*value|appraised",
+            
+            # Property characteristics
+            "bedrooms": r"bed.*count|^bed|^br|bedroom",
+            "bathrooms": r"bath.*count|^bath|^ba|bathroom",
+            "sqft": r"building.*area|total.*sqft|^sqft|sq.*ft|square.*feet|living.*area|heated.*area",
+            "lot_size_sqft": r"lot.*size.*sq|lot.*sqft|land.*area.*sq",
+            "lot_size_acres": r"lot.*acres|land.*acres",
+            "year_built": r"year.*built|yr.*built|^built|^age",
+            "property_type": r"^property.*type|land.*use|^class$|^zoning",
+            "property_type_detail": r"property.*type.*detail",
+            "unit_count": r"unit.*count|^units$|num.*units",
+            "stories": r"stories|floors",
+            
+            # Valuation
+            "assessed_value": r"^total.*assessed|^assessed.*value|appraised",
             "land_value": r"land.*value|land.*assess",
             "improvement_value": r"improve.*value|building.*value|structure.*value",
-            "bedrooms": r"bed|br|bedroom",
-            "bathrooms": r"bath|ba|bathroom",
-            "sqft": r"sqft|sq.*ft|square.*feet|living.*area|heated.*area",
-            "lot_size": r"lot.*size|lot.*sqft|lot.*acres|land.*area",
-            "year_built": r"year.*built|yr.*built|built|age",
-            "property_type": r"property.*type|land.*use|class|zoning",
-            "sale_date": r"sale.*date|transfer.*date|recorded.*date",
-            "sale_price": r"sale.*price|sale.*amount|price|consideration",
+            "estimated_market_value": r"^estimated.*value|market.*value|avm",
+            
+            # Investment analysis
+            "arv": r"^arv$|after.*repair",
+            "arv_percentage": r"arv.*percent|%.*arv",
+            "spread": r"^spread$",
+            
+            # Loan/Mortgage
+            "total_loan_balance": r"total.*loan.*bal|loan.*balance|mortgage.*bal",
+            "ltv_percentage": r"^ltv|loan.*to.*value",
+            
+            # Equity
+            "estimated_equity": r"equity.*current|^equity$|estimated.*equity",
+            "equity_percentage": r"equity.*percent|%.*equity",
+            
+            # Sale history
+            "last_sale_date": r"last.*sale.*date|sale.*date|transfer.*date",
+            "last_sale_price": r"last.*sale.*price|sale.*price|sale.*amount",
+            
+            # Status flags
             "is_tax_delinquent": r"tax.*delin|delinquent|tax.*lien",
-            "is_vacant": r"vacant|occupancy",
+            "is_vacant": r"^is.*vacant|^vacant$",
+            "is_owner_occupied": r"owner.*occupied|^occupied",
             "has_code_violations": r"code.*viol|violation",
+            
+            # Foreclosure
+            "is_in_foreclosure": r"^foreclosure$|in.*foreclosure|pre.*foreclosure",
+            "foreclosure_status": r"foreclosure.*status",
+            "foreclosure_auction_date": r"foreclosure.*auction|auction.*date",
+            "foreclosure_recording_date": r"foreclosure.*record",
+            "foreclosure_document_type": r"foreclosure.*doc.*type",
+            
+            # MLS/Listing
+            "is_listed": r"^listed$|on.*market|mls.*active",
+            "mls_status": r"mls.*status|listing.*status",
+            "mls_listing_date": r"mls.*listing.*date|listing.*date",
+            "mls_listing_price": r"mls.*listing.*amount|mls.*price|listing.*price",
+            
+            # Contact info (goes to owner) - be specific to avoid matching MLS agent phones
+            "phone_1": r"^phone.?1$|^phone$",
+            "phone_1_type": r"^phone.?1.*type$",
+            "phone_1_dnc": r"^phone.?1.*dnc$",
+            "phone_2": r"^phone.?2$",
+            "phone_2_type": r"^phone.?2.*type$",
+            "phone_2_dnc": r"^phone.?2.*dnc$",
+            "phone_3": r"^phone.?3$",
+            "phone_4": r"^phone.?4$",
+            "phone_5": r"^phone.?5$",
+            "email": r"^email$|^email.?1$",
+            "email_2": r"^email.?2$",
+            "email_3": r"^email.?3$",
+            
+            # Owner flags
+            "is_litigator": r"litigator",
+            "contact_obtained": r"contact.*obtained",
+            
+            # Tags/Lists
+            "list_source": r"^list$|list.*name|list.*source",
+            "tags": r"^tags$|tag.*names",
         }
         
         for col in columns:
-            col_lower = col.lower()
+            col_lower = col.lower().replace(" ", "_").replace("-", "_")
             for field, pattern in patterns.items():
                 if re.search(pattern, col_lower):
                     if field not in mappings:  # Don't override if already found
@@ -192,6 +259,18 @@ class ImportService:
             "street_suffix": "",
         }
         
+        # Track phone numbers and their metadata
+        phones = {}  # phone_1, phone_2, etc.
+        phone_types = {}
+        phone_dncs = {}
+        emails = []
+        
+        # Owner-specific fields
+        owner_fields = [
+            "owner_name", "owner_first_name", "mailing_address", "mailing_city",
+            "mailing_state", "mailing_zip", "is_litigator", "contact_obtained"
+        ]
+        
         for source_col, target_field in mapping.items():
             if source_col in row.index:
                 value = row[source_col]
@@ -206,11 +285,39 @@ class ImportService:
                 # Collect address parts
                 if target_field in address_parts:
                     address_parts[target_field] = str(value).strip() if value else ""
-                elif target_field.startswith("owner_") or target_field.startswith("mailing_"):
-                    # Owner fields - handle separately
+                # Handle owner fields
+                elif target_field in owner_fields or target_field.startswith("mailing_"):
                     data[target_field] = value
+                # Handle phone numbers
+                elif target_field.startswith("phone_") and not target_field.endswith(("_type", "_dnc")):
+                    phones[target_field] = value
+                elif target_field.endswith("_type") and target_field.startswith("phone"):
+                    phone_types[target_field.replace("_type", "")] = value
+                elif target_field.endswith("_dnc") and target_field.startswith("phone"):
+                    phone_dncs[target_field.replace("_dnc", "")] = value
+                # Handle emails
+                elif target_field in ["email", "email_2", "email_3"]:
+                    if value:
+                        emails.append({"address": value, "status": "unknown"})
                 else:
                     data[target_field] = value
+        
+        # Build phones list
+        phones_list = []
+        for phone_key in sorted(phones.keys()):  # phone_1, phone_2, etc.
+            if phones[phone_key]:
+                phone_entry = {
+                    "number": phones[phone_key],
+                    "type": phone_types.get(phone_key, "unknown"),
+                    "dnc": phone_dncs.get(phone_key, False)
+                }
+                phones_list.append(phone_entry)
+        
+        # Store contact info in data for owner creation
+        if phones_list:
+            data["_phones"] = phones_list
+        if emails:
+            data["_emails"] = emails
         
         # Combine address parts if no full address was provided
         if not data.get("address") and any(address_parts.values()):
@@ -225,6 +332,13 @@ class ImportService:
                 parts.append(address_parts["street_suffix"])
             data["address"] = " ".join(parts)
         
+        # Handle owner name from first + last name
+        if not data.get("owner_name") and data.get("owner_first_name"):
+            first = data.pop("owner_first_name", "")
+            last = data.get("last_name", "")  # May be mapped separately
+            if first or last:
+                data["owner_name"] = f"{first} {last}".strip()
+        
         return data
     
     def _transform_value(self, field: str, value: Any) -> Any:
@@ -233,15 +347,22 @@ class ImportService:
             return None
         
         # Convert to cents for monetary fields
-        if field in ["assessed_value", "land_value", "improvement_value", 
-                      "estimated_market_value", "sale_price"]:
+        monetary_fields = [
+            "assessed_value", "land_value", "improvement_value", 
+            "estimated_market_value", "sale_price", "last_sale_price",
+            "arv", "spread", "total_loan_balance", "estimated_equity",
+            "mls_listing_price", "foreclosure_default_amount"
+        ]
+        if field in monetary_fields:
             try:
                 return int(float(str(value).replace(",", "").replace("$", "")) * 100)
             except (ValueError, TypeError):
                 return None
         
         # Parse integers
-        if field in ["bedrooms", "sqft", "lot_size_sqft", "year_built", "stories"]:
+        integer_fields = ["bedrooms", "sqft", "lot_size_sqft", "year_built", 
+                         "stories", "unit_count", "mls_days_on_market"]
+        if field in integer_fields:
             try:
                 return int(float(value))
             except (ValueError, TypeError):
@@ -254,15 +375,21 @@ class ImportService:
             except (ValueError, TypeError):
                 return str(value).replace(".0", "") if value else ""
         
-        # Parse decimals
-        if field in ["bathrooms", "lot_size_acres"]:
+        # Parse decimals/percentages
+        decimal_fields = ["bathrooms", "lot_size_acres", "ltv_percentage", 
+                         "equity_percentage", "arv_percentage"]
+        if field in decimal_fields:
             try:
-                return float(value)
+                val = float(str(value).replace("%", "").replace(",", ""))
+                return val
             except (ValueError, TypeError):
                 return None
         
         # Parse dates
-        if field in ["sale_date", "recording_date"]:
+        date_fields = ["sale_date", "recording_date", "last_sale_date",
+                      "foreclosure_auction_date", "foreclosure_recording_date",
+                      "mls_listing_date"]
+        if field in date_fields:
             try:
                 return pd.to_datetime(value).date()
             except:
@@ -273,11 +400,30 @@ class ImportService:
             return self._map_property_type(str(value))
         
         # Parse boolean fields
-        if field in ["is_tax_delinquent", "is_vacant", "has_code_violations"]:
+        boolean_fields = [
+            "is_tax_delinquent", "is_vacant", "has_code_violations",
+            "is_owner_occupied", "is_in_foreclosure", "is_listed",
+            "is_litigator", "contact_obtained"
+        ]
+        if field in boolean_fields:
             if isinstance(value, bool):
                 return value
             str_val = str(value).lower().strip()
             return str_val in ["true", "yes", "1", "y", "t", "x"]
+        
+        # Parse DNC (Do Not Call) as boolean
+        if field.endswith("_dnc"):
+            if isinstance(value, bool):
+                return value
+            str_val = str(value).lower().strip()
+            return str_val in ["true", "yes", "1", "y", "t", "x", "dnc"]
+        
+        # Phone numbers - clean formatting
+        if field.startswith("phone"):
+            phone = str(value).strip()
+            # Remove common formatting
+            phone = re.sub(r'[^\d+]', '', phone)
+            return phone if phone else None
         
         # Clean strings
         if isinstance(value, str):
@@ -315,6 +461,10 @@ class ImportService:
             "mailing_city": data.pop("mailing_city", None),
             "mailing_state": data.pop("mailing_state", None),
             "mailing_zip": data.pop("mailing_zip", None),
+            "phones": data.pop("_phones", []),
+            "emails": data.pop("_emails", []),
+            "is_litigator": data.pop("is_litigator", False),
+            "contact_obtained": data.pop("contact_obtained", False),
         }
         
         # Create or get owner
@@ -323,10 +473,19 @@ class ImportService:
             owner_data["property_zip"] = data.get("zip_code", "")
             owner = self._get_or_create_owner(owner_data, data.get("address"), data.get("state", "IN"))
         
-        # Create property
-        property = Property(**data)
+        # Remove any remaining internal fields
+        data = {k: v for k, v in data.items() if not k.startswith("_")}
+        
+        # Create property - only include valid Property fields
+        property_fields = {k: v for k, v in data.items() if hasattr(Property, k)}
+        property = Property(**property_fields)
         if owner:
             property.owner = owner
+        
+        # Store any extra fields in additional_data
+        extra_fields = {k: v for k, v in data.items() if k not in property_fields and v is not None}
+        if extra_fields:
+            property.additional_data = {**(property.additional_data or {}), **extra_fields}
         
         self.db.add(property)
         
@@ -348,9 +507,16 @@ class ImportService:
             "mailing_city": data.pop("mailing_city", None),
             "mailing_state": data.pop("mailing_state", None),
             "mailing_zip": data.pop("mailing_zip", None),
+            "phones": data.pop("_phones", []),
+            "emails": data.pop("_emails", []),
+            "is_litigator": data.pop("is_litigator", None),
+            "contact_obtained": data.pop("contact_obtained", None),
         }
         
-        # Update owner if name changed
+        # Remove any remaining internal fields
+        data = {k: v for k, v in data.items() if not k.startswith("_")}
+        
+        # Update owner if name changed or enrich existing owner
         if owner_data.get("name"):
             if not property.owner or property.owner.name != owner_data["name"]:
                 owner_data["property_zip"] = data.get("zip_code") or property.zip_code or ""
@@ -358,11 +524,21 @@ class ImportService:
                     owner_data, data.get("address") or property.address, 
                     data.get("state") or property.state
                 )
+            elif property.owner:
+                # Enrich existing owner with contact data
+                self._enrich_owner(property.owner, owner_data)
         
         # Update property fields
+        extra_fields = {}
         for field, value in data.items():
             if hasattr(property, field) and value is not None:
                 setattr(property, field, value)
+            elif value is not None:
+                extra_fields[field] = value
+        
+        # Store extra fields in additional_data
+        if extra_fields:
+            property.additional_data = {**(property.additional_data or {}), **extra_fields}
         
         property.last_updated = datetime.utcnow()
         
@@ -370,6 +546,34 @@ class ImportService:
         self._calculate_equity_fields(property)
         
         return property
+    
+    def _enrich_owner(self, owner: Owner, owner_data: Dict[str, Any]):
+        """Enrich existing owner with additional data"""
+        # Add new phones (avoid duplicates)
+        if owner_data.get("phones"):
+            existing_numbers = {p.get("number") for p in (owner.phones or [])}
+            for phone in owner_data["phones"]:
+                if phone.get("number") and phone["number"] not in existing_numbers:
+                    if owner.phones is None:
+                        owner.phones = []
+                    owner.phones.append(phone)
+                    existing_numbers.add(phone["number"])
+        
+        # Add new emails (avoid duplicates)
+        if owner_data.get("emails"):
+            existing_emails = {e.get("address") for e in (owner.emails or [])}
+            for email in owner_data["emails"]:
+                if email.get("address") and email["address"] not in existing_emails:
+                    if owner.emails is None:
+                        owner.emails = []
+                    owner.emails.append(email)
+                    existing_emails.add(email["address"])
+        
+        # Update flags if set
+        if owner_data.get("is_litigator"):
+            owner.is_litigator = True
+        if owner_data.get("contact_obtained"):
+            owner.contact_obtained = True
     
     def _get_or_create_owner(
         self,
@@ -397,6 +601,8 @@ class ImportService:
         
         if existing:
             existing.property_count += 1
+            # Enrich with new contact data
+            self._enrich_owner(existing, owner_data)
             return existing
         
         # Create new owner
@@ -408,16 +614,26 @@ class ImportService:
             mailing_city=owner_data.get("mailing_city"),
             mailing_state=owner_data.get("mailing_state"),
             mailing_zip=mailing_zip,
+            phones=owner_data.get("phones", []),
+            emails=owner_data.get("emails", []),
+            is_litigator=owner_data.get("is_litigator", False),
+            contact_obtained=owner_data.get("contact_obtained", False),
         )
+        
+        # Set primary phone/email from first entries
+        if owner.phones and len(owner.phones) > 0:
+            owner.phone = owner.phones[0].get("number")
+        if owner.emails and len(owner.emails) > 0:
+            owner.email = owner.emails[0].get("address")
         
         # Calculate absentee status with smart address comparison
         property_zip = owner_data.get("property_zip", "")
-        mailing_zip = owner_data.get("mailing_zip", "")
+        mailing_zip_val = owner_data.get("mailing_zip", "")
         
         property_key = self._normalize_address_for_comparison(property_address, property_zip)
         mailing_key = self._normalize_address_for_comparison(
             owner_data.get("mailing_address"), 
-            mailing_zip
+            mailing_zip_val
         )
         
         # Only mark as absentee if both addresses exist and are meaningfully different
@@ -451,6 +667,10 @@ class ImportService:
                     if not m.is_released
                 )
             
+            # Use total_loan_balance if set from import
+            if property.total_loan_balance:
+                total_mortgage = property.total_loan_balance
+            
             property.estimated_equity = property.estimated_market_value - total_mortgage
             if property.estimated_market_value > 0:
                 property.equity_percentage = (
@@ -459,6 +679,17 @@ class ImportService:
             
             # Property is free and clear if no mortgage balance
             property.is_free_and_clear = total_mortgage == 0
+        
+        # Auto-set is_listed if MLS status indicates active listing
+        if property.mls_status:
+            status_lower = str(property.mls_status).lower()
+            property.is_listed = status_lower in ['active', 'pending', 'coming soon', 'yes', 'true', '1']
+        
+        # Auto-set is_in_foreclosure if foreclosure status exists
+        if property.foreclosure_status:
+            status_lower = str(property.foreclosure_status).lower()
+            if status_lower and status_lower not in ['no', 'none', 'false', '0', '']:
+                property.is_in_foreclosure = True
 
     def _normalize_address_for_comparison(self, address: str, zip_code: str = "") -> str:
         """

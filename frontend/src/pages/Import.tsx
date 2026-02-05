@@ -21,31 +21,99 @@ interface ColumnMapping {
 
 const TARGET_FIELDS = [
   { value: '', label: 'Skip this column' },
-  { value: 'parcel_id', label: 'Parcel ID' },
-  { value: 'address', label: 'Full Property Address' },
-  { value: 'street_number', label: 'Street Number (e.g. 2125)' },
-  { value: 'street_direction', label: 'Street Direction (e.g. N, S, E, W)' },
-  { value: 'street_name', label: 'Street Name (e.g. PENNSYLVANIA)' },
-  { value: 'street_suffix', label: 'Street Suffix (e.g. ST, AVE)' },
-  { value: 'city', label: 'City' },
-  { value: 'zip_code', label: 'Zip Code' },
-  { value: 'owner_name', label: 'Owner Name' },
-  { value: 'mailing_address', label: 'Mailing Address' },
-  { value: 'mailing_city', label: 'Mailing City' },
-  { value: 'mailing_state', label: 'Mailing State' },
-  { value: 'mailing_zip', label: 'Mailing Zip' },
-  { value: 'property_type', label: 'Property Type' },
-  { value: 'bedrooms', label: 'Bedrooms' },
-  { value: 'bathrooms', label: 'Bathrooms' },
-  { value: 'sqft', label: 'Square Feet' },
-  { value: 'lot_size_sqft', label: 'Lot Size (sqft)' },
-  { value: 'year_built', label: 'Year Built' },
-  { value: 'assessed_value', label: 'Assessed Value' },
-  { value: 'land_value', label: 'Land Value' },
-  { value: 'improvement_value', label: 'Improvement Value' },
-  { value: 'estimated_market_value', label: 'Estimated Market Value' },
-  { value: 'sale_date', label: 'Last Sale Date' },
-  { value: 'sale_price', label: 'Last Sale Price' },
+  
+  // === PROPERTY IDENTIFIERS ===
+  { value: 'parcel_id', label: '📍 Parcel ID / APN' },
+  { value: 'address', label: '📍 Full Property Address' },
+  { value: 'street_number', label: '📍 Street Number (e.g. 2125)' },
+  { value: 'street_direction', label: '📍 Street Direction (e.g. N, S, E, W)' },
+  { value: 'street_name', label: '📍 Street Name (e.g. PENNSYLVANIA)' },
+  { value: 'street_suffix', label: '📍 Street Suffix (e.g. ST, AVE)' },
+  { value: 'city', label: '📍 City' },
+  { value: 'zip_code', label: '📍 Zip Code' },
+  { value: 'county', label: '📍 County' },
+  
+  // === OWNER INFO ===
+  { value: 'owner_name', label: '👤 Owner Name (Full)' },
+  { value: 'owner_first_name', label: '👤 Owner First Name' },
+  { value: 'mailing_address', label: '👤 Mailing Address' },
+  { value: 'mailing_city', label: '👤 Mailing City' },
+  { value: 'mailing_state', label: '👤 Mailing State' },
+  { value: 'mailing_zip', label: '👤 Mailing Zip' },
+  
+  // === PROPERTY CHARACTERISTICS ===
+  { value: 'property_type', label: '🏠 Property Type' },
+  { value: 'property_type_detail', label: '🏠 Property Type (Detailed)' },
+  { value: 'bedrooms', label: '🏠 Bedrooms' },
+  { value: 'bathrooms', label: '🏠 Bathrooms' },
+  { value: 'sqft', label: '🏠 Building Sqft' },
+  { value: 'lot_size_sqft', label: '🏠 Lot Size (sqft)' },
+  { value: 'lot_size_acres', label: '🏠 Lot Size (acres)' },
+  { value: 'year_built', label: '🏠 Year Built' },
+  { value: 'stories', label: '🏠 Stories' },
+  { value: 'unit_count', label: '🏠 Unit Count' },
+  
+  // === VALUATION ===
+  { value: 'assessed_value', label: '💰 Total Assessed Value' },
+  { value: 'land_value', label: '💰 Land Value' },
+  { value: 'improvement_value', label: '💰 Improvement Value' },
+  { value: 'estimated_market_value', label: '💰 Estimated Market Value' },
+  
+  // === INVESTMENT ANALYSIS ===
+  { value: 'arv', label: '📊 ARV (After Repair Value)' },
+  { value: 'arv_percentage', label: '📊 % of ARV' },
+  { value: 'spread', label: '📊 Spread' },
+  
+  // === EQUITY & LOANS ===
+  { value: 'estimated_equity', label: '💵 Estimated Equity' },
+  { value: 'equity_percentage', label: '💵 Equity %' },
+  { value: 'total_loan_balance', label: '💵 Total Loan Balance' },
+  { value: 'ltv_percentage', label: '💵 LTV (Loan to Value) %' },
+  
+  // === SALE HISTORY ===
+  { value: 'last_sale_date', label: '📅 Last Sale Date' },
+  { value: 'last_sale_price', label: '📅 Last Sale Price' },
+  
+  // === STATUS FLAGS ===
+  { value: 'is_vacant', label: '🚩 Is Vacant' },
+  { value: 'is_owner_occupied', label: '🚩 Owner Occupied' },
+  { value: 'is_tax_delinquent', label: '🚩 Tax Delinquent' },
+  { value: 'has_code_violations', label: '🚩 Code Violations' },
+  
+  // === FORECLOSURE ===
+  { value: 'is_in_foreclosure', label: '⚠️ In Foreclosure' },
+  { value: 'foreclosure_status', label: '⚠️ Foreclosure Status' },
+  { value: 'foreclosure_auction_date', label: '⚠️ Foreclosure Auction Date' },
+  { value: 'foreclosure_recording_date', label: '⚠️ Foreclosure Recording Date' },
+  { value: 'foreclosure_document_type', label: '⚠️ Foreclosure Document Type' },
+  
+  // === MLS / LISTING ===
+  { value: 'is_listed', label: '🏷️ Is Listed (MLS)' },
+  { value: 'mls_status', label: '🏷️ MLS Status' },
+  { value: 'mls_listing_date', label: '🏷️ MLS Listing Date' },
+  { value: 'mls_listing_price', label: '🏷️ MLS Listing Price' },
+  { value: 'mls_days_on_market', label: '🏷️ Days on Market' },
+  
+  // === CONTACT INFO (OWNER) ===
+  { value: 'phone_1', label: '📞 Phone 1' },
+  { value: 'phone_1_type', label: '📞 Phone 1 Type' },
+  { value: 'phone_1_dnc', label: '📞 Phone 1 DNC' },
+  { value: 'phone_2', label: '📞 Phone 2' },
+  { value: 'phone_2_type', label: '📞 Phone 2 Type' },
+  { value: 'phone_2_dnc', label: '📞 Phone 2 DNC' },
+  { value: 'phone_3', label: '📞 Phone 3' },
+  { value: 'phone_4', label: '📞 Phone 4' },
+  { value: 'phone_5', label: '📞 Phone 5' },
+  { value: 'email', label: '📧 Email' },
+  { value: 'email_2', label: '📧 Email 2' },
+  
+  // === OWNER FLAGS ===
+  { value: 'is_litigator', label: '⚖️ Is Litigator' },
+  { value: 'contact_obtained', label: '✓ Contact Obtained' },
+  
+  // === TAGS / LISTS ===
+  { value: 'list_source', label: '📋 List / Source' },
+  { value: 'tags', label: '🏷️ Tags' },
 ]
 
 export default function Import() {
@@ -255,10 +323,17 @@ export default function Import() {
           <div className="mt-6">
             <h3 className="font-medium mb-2">Supported Data Sources</h3>
             <ul className="text-sm text-gray-600 space-y-1">
-              <li>• Marion County Assessor bulk data exports</li>
-              <li>• Property lists from county GIS portals</li>
+              <li>• <strong>BatchLeads</strong> - Full export with skip trace data</li>
+              <li>• <strong>PropStream</strong> - Property lists and lead exports</li>
+              <li>• <strong>DataTree / PropertyRadar</strong> - County record exports</li>
+              <li>• <strong>County Assessor</strong> - Bulk data exports</li>
+              <li>• <strong>Tax Delinquent Lists</strong> - County treasurer data</li>
+              <li>• <strong>Code Violation Lists</strong> - City enforcement data</li>
               <li>• Custom spreadsheets with property data</li>
             </ul>
+            <p className="text-xs text-gray-400 mt-2">
+              Unmapped columns will be stored in additional data for future use.
+            </p>
           </div>
         </Card>
       )}
